@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hashlist version="2.0" xmlns="urn:ASC:MHL:v2.0">
+  <creatorinfo>
+    <creationdate>2020-01-02T03:04:05+00:00</creationdate>
+    <hostname>keykode-test.local</hostname>
+    <tool version="1.0">Keykode</tool>
+  </creatorinfo>
+  <processinfo>
+    <process>transfer</process>
+    <roothash>
+      <content>
+        <md5 hashdate="2020-01-02T03:04:05.123456+00:00">6d6e705a858f8d35a7ec011a7b47fe65</md5>
+      </content>
+      <structure>
+        <md5 hashdate="2020-01-02T03:04:05.123456+00:00">2a95570c4f2c9703294309d5d2c493a2</md5>
+      </structure>
+    </roothash>
+    <ignore>
+      <pattern>.DS_Store</pattern>
+      <pattern>ascmhl</pattern>
+      <pattern>ascmhl/</pattern>
+    </ignore>
+  </processinfo>
+  <hashes>
+    <hash>
+      <path size="13" lastmodificationdate="2021-01-01T00:00:00+00:00">clip.mov</path>
+      <md5 action="original" hashdate="2020-01-02T03:04:05.123456+00:00">894a0b669ab774071fc7f9f0b86d10e0</md5>
+    </hash>
+  </hashes>
+</hashlist>
