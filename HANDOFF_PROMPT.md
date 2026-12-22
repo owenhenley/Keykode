@@ -16,6 +16,8 @@ A camera-media offload tool (similar in spirit to Hedge OffShoot): copy one sour
 ## Current state (version 0.1.3)
 - `swift test`: **176 tests in 32 suites, all passing**. Line coverage was ~95% at the last measurement (command in `AGENTS.md`).
 - Latest build: `dist/Keykode.app` and `dist/Keykode-0.1.3.zip`. Self-contained (no Homebrew dylibs), ad-hoc signed with hardened runtime, `codesign --verify --strict` passes. Gatekeeper (`spctl`) rejects it, as expected for ad-hoc signing.
+- Git: commit `dc2208b` "alpha v1.3" (the user's chosen message; the app version is 0.1.3) is pushed to `origin/main`. `.gitignore` excludes `.build/`, `.DS_Store` and `dist/`; release builds are not committed.
+- The project moved from `/Users/ohy05/Development/Keykode` to `/Users/ohy05/keykode`. The old folder still holds only a stale `.build/` (including the `ascmhl` venv); ask before deleting it. The `ascmhl` 1.2 venv does **not** exist yet in the new folder's `.build/`; recreate it (Python 3.13 from Homebrew, `pip install ascmhl==1.2`) before the next version bump.
 
 ## Architecture map
 - `Sources/Keykode/Keykode.swift`: app entry and AppDelegate wiring (menu bar controller, window toggle).
@@ -36,6 +38,26 @@ A camera-media offload tool (similar in spirit to Hedge OffShoot): copy one sour
 - Empty tiles say "Drop source or browse" and "Drop destinations or browse".
 - Primary buttons (Start Transfer, Error OK, Settings Close), the Settings toggles and the selected Verification option use Kodak yellow with dark text. Progress bars stay blue (transfer) and green (verification).
 - **No Codex-specific code.** The user explicitly rejected it.
+
+## Decision history (why things are the way they are)
+In roughly chronological order, these are the direction calls the user made. Respect them, and don't reopen them unless the user does.
+
+1. **Origin:** started as an OffShoot-style offloader called "Shift". The user supplied OffShoot screenshots as the design reference and asked for a dark theme, one source plus up to 3 destinations, a dual-state progress bar (blue = transfer, green = verification), fail-early error modals, and Apple Silicon optimisation.
+2. **Hashing:** SHA-256 was rejected; **xxHash64** is required. Originally linked from Homebrew, it was later vendored (xxHash 0.8.3) so the app bundle is self-contained.
+3. **Layout:** the user prefers OffShoot's **left-to-right** layout: source tile on the left, transfers in the middle, destination tiles on the right. Source and destination tiles look the same. There's no "Add" button, just drop zones you can drag onto or click to browse, labelled "Drop source or browse" / "Drop destinations or browse". Destinations are vertically centred. No visible window title, and the header matches the rest of the window (no harsh black).
+4. **Settings:** one single list in a sheet, not a traditional separate preferences window (the user disliked that). Opened with ⌘, and the app menu's Settings item. Settings persist locally (UserDefaults).
+5. **Menu bar icon:** optional and **off by default**; it toggles the main window. During transfers it shows a 1–100% figure next to the icon (added in 0.1.3).
+6. **Collapse folder structure:** off by default, and only an on/off toggle (not a folder picker). It copies video files only into one flat folder per destination. Name clashes are resolved by prefixing the parent folder name. Collapse activity is recorded in the checksum log.
+7. **Codex:** the user asked about a native Codex engine, then explicitly said **don't do any Codex work**. None exists; don't add it.
+8. **Safety fix:** unreadable subfolders or files must stop the transfer with an error, never be silently skipped (tests cover this).
+9. **Verification speed:** the user asked to move towards OffShoot's "Source" style for speed, then to expose all three OffShoot modes (Transfer / Source / Source & Destination) as a setting. **Source is the default.**
+10. **ASC MHL:** the user wants **ASC MHL v2.0, not legacy MHL**, modelled on OffShoot's docs (docs.hedge.video, "logging#media-hash-lists" and "verification"). The user chose: each folder source is copied into **its own folder** on the destination; ASC MHL **requires Source & Destination** verification (as OffShoot does); use the **latest `ascmhl` (1.2)** as the reference tool.
+11. **Naming:** Shift → MagRun → Keycode → **Keykode** (final spelling). The rename was applied everywhere: code, bundle, folders, settings domain and on-disk leftovers. The user then moved the repo to `/Users/ohy05/keykode` (lowercase).
+12. **Code quality:** the user asked for a tidy, SOLID codebase with relevant tests and good coverage. This produced the current split into Transfer/ components and ~95% line coverage. UI tests use ViewInspector plus snapshot tests ("whatever you think is best").
+13. **Settings polish:** ignored extensions use a pill UI matching the other rows. Verification is a clearly grouped three-option radio section, placed **last** in the list. An "About" signature at the bottom shows name and version.
+14. **Versioning:** started at **0.1**; the user wants to be *prompted* when a bump is warranted, and bumps went 0.1 → 0.1.1 → 0.1.2 → 0.1.3 with their OK each time.
+15. **Visual identity:** the icon is a CFexpress Type A–style card (not an SD card), on a dark grey background. Dark blue was rejected as too saturated in favour of neutral graphite. The top band and triangle are **Kodak yellow (#FBB81B)**, with a yellow "KEYKODE" wordmark. The same yellow is the app's accent for primary buttons, toggles and the selected Verification option.
+16. **Distribution:** the user wants a portable `.app` they can drag into Applications, and eventually a **public website download (not the App Store)**. That needs Developer ID plus notarization, which requires the paid Apple Developer Program, which they don't have yet.
 
 ## Open items and unverified points
 1. Ask the user to confirm on real hardware that (a) Settings toggles render yellow when ON (`.tint` on a macOS switch), and (b) the menu bar shows the percentage during a transfer. Both are covered by tests but have not been seen live.
