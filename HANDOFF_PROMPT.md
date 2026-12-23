@@ -9,15 +9,15 @@ You are taking over development of **Keykode**, a macOS SwiftUI app at `/Users/o
 ## What Keykode is
 A camera-media offload tool (similar in spirit to Hedge OffShoot): copy one source (card/folder) to up to 3 destinations, verify with xxHash64 (XXH64), write a checksum log, and optionally seal each destination with an ASC MHL v2.0 (not legacy MHL).
 
-- Swift Package (Swift 6, macOS 14+), not an Xcode project. Executable target `Keykode`, vendored C target `CXXHash` (xxHash 0.8.3), test target `KeykodeTests`.
+- Swift Package (Swift 6, macOS 27+), not an Xcode project. Executable target `Keykode`, vendored C target `CXXHash` (xxHash 0.8.3), test target `KeykodeTests`.
 - Git repository (`main`, remote `git@github.com:owenhenley/keykode.git`). Don't commit or push unless the user asks.
 - Older names (Shift, MagRun, Keycode) are gone everywhere. The name is spelled **Keykode**; bundle ID `com.keykode.app`.
 
-## Current state (version 0.1.3)
+## Current state (version 1.0.0)
 - `swift test`: **176 tests in 32 suites, all passing**. Line coverage was ~95% at the last measurement (command in `AGENTS.md`).
 - Latest build: `dist/Keykode.app` and `dist/Keykode-0.1.3.zip`. Self-contained (no Homebrew dylibs), ad-hoc signed with hardened runtime, `codesign --verify --strict` passes. Gatekeeper (`spctl`) rejects it, as expected for ad-hoc signing.
-- Git: commit `dc2208b` "alpha v1.3" (the user's chosen message; the app version is 0.1.3) is pushed to `origin/main`. `.gitignore` excludes `.build/`, `.DS_Store` and `dist/`; release builds are not committed.
-- The project moved from `/Users/ohy05/Development/Keykode` to `/Users/ohy05/keykode`. The old folder still holds only a stale `.build/` (including the `ascmhl` venv); ask before deleting it. The `ascmhl` 1.2 venv does **not** exist yet in the new folder's `.build/`; recreate it (Python 3.13 from Homebrew, `pip install ascmhl==1.2`) before the next version bump.
+- Git: commit `dc2208b` "alpha v1.3" (the user's chosen message; the app version at that commit was 0.1.3) is pushed to `origin/main`. `.gitignore` excludes `.build/`, `.DS_Store` and `dist/`; release builds are not committed.
+- The project moved from `/Users/ohy05/Development/Keykode` to `/Users/ohy05/keykode`. The old folder still holds only a stale `.build/` (including the `ascmhl` venv); ask before deleting it. The `ascmhl` 1.2 venv now exists at `/Users/ohy05/keykode/.build/ascmhl-venv` (Python 3.13 from Homebrew).
 
 ## Architecture map
 - `Sources/Keykode/Keykode.swift`: app entry and AppDelegate wiring (menu bar controller, window toggle).
@@ -55,7 +55,7 @@ In roughly chronological order, these are the direction calls the user made. Res
 11. **Naming:** Shift → MagRun → Keycode → **Keykode** (final spelling). The rename was applied everywhere: code, bundle, folders, settings domain and on-disk leftovers. The user then moved the repo to `/Users/ohy05/keykode` (lowercase).
 12. **Code quality:** the user asked for a tidy, SOLID codebase with relevant tests and good coverage. This produced the current split into Transfer/ components and ~95% line coverage. UI tests use ViewInspector plus snapshot tests ("whatever you think is best").
 13. **Settings polish:** ignored extensions use a pill UI matching the other rows. Verification is a clearly grouped three-option radio section, placed **last** in the list. An "About" signature at the bottom shows name and version.
-14. **Versioning:** started at **0.1**; the user wants to be *prompted* when a bump is warranted, and bumps went 0.1 → 0.1.1 → 0.1.2 → 0.1.3 with their OK each time.
+14. **Versioning:** the project started at **0.1** and reached **1.0.0** with the user's OK. The user wants to be *prompted* when a bump is warranted.
 15. **Visual identity:** the icon is a CFexpress Type A–style card (not an SD card), on a dark grey background. Dark blue was rejected as too saturated in favour of neutral graphite. The top band and triangle are **Kodak yellow (#FBB81B)**, with a yellow "KEYKODE" wordmark. The same yellow is the app's accent for primary buttons, toggles and the selected Verification option.
 16. **Distribution:** the user wants a portable `.app` they can drag into Applications, and eventually a **public website download (not the App Store)**. That needs Developer ID plus notarization, which requires the paid Apple Developer Program, which they don't have yet.
 
@@ -68,6 +68,6 @@ In roughly chronological order, these are the direction calls the user made. Res
 ## How to work with this user
 - Short, plain-English summaries; they test by opening the built app. After a build they often want Finder opened on it: `open -R dist/Keykode.app`. Quit the running copy first: `pkill -f "Keykode.app/Contents/MacOS/Keykode"`.
 - Their messages often contain typos; infer intent and ask only when genuinely ambiguous.
-- Follow the versioning rule in `AGENTS.md`: after each batch of changes, say whether a patch or minor bump is warranted and ask before bumping. A bump means updating `AppInfo.swift`, the "Version x.y.z" literals in `SettingsViewTests`, the `<tool version>` literal, comment and golden chain C4 in `ASCMHLGeneratorTests`, and `AGENTS.md`, then re-recording only the `settingsFullList` snapshot. Recompute the golden C4 with the independent oracle (`.build/ascmhl-venv`, `ascmhl`'s `C4.hash_file` on the generated manifest), first confirming it reproduces the current golden value.
+- Follow the versioning rule in `AGENTS.md`: after each batch of changes, say whether a major, minor or patch bump is warranted and ask before bumping. A bump means updating `AppInfo.swift`, the "Version x.y.z" literals in `SettingsViewTests`, the `<tool version>` literal, comment and golden chain C4 in `ASCMHLGeneratorTests`, and `AGENTS.md`, then re-recording only the `settingsFullList` snapshot. Recompute the golden C4 with the independent oracle (`.build/ascmhl-venv`, `ascmhl`'s `C4.hash_file` on the generated manifest), first confirming it reproduces the current golden value.
 - Tests must pass legitimately (independent oracles, no weakened assertions); only re-record snapshots for intentional UI changes, and inspect them. Tests must never touch the real UserDefaults.
 - When adding dependencies, use versions published at least 7 days ago and pin them.

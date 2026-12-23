@@ -4,7 +4,7 @@
 
 Keykode is a macOS app for offloading camera media safely. It copies one card or folder to up to three destinations at once, verifies every file with xxHash64, writes a checksum report, and can seal each copy with an [ASC MHL](https://theasc.com/society/ascmitc/asc-media-hash-list) (v2.0).
 
-**Version 0.1.3** · macOS 14 Sonoma or later · Apple Silicon
+**Version 1.0.0** · macOS 27 or later · Apple Silicon
 
 ![Keykode copying a card to two destinations: one copy verifying, one completed](docs/screenshot.png)
 
@@ -36,7 +36,7 @@ Keykode is a macOS app for offloading camera media safely. It copies one card or
 
 ## Building from source
 
-Requires Xcode (Swift 6) on macOS 14 or later. No other dependencies: xxHash is bundled in `Sources/CXXHash`.
+Requires Xcode (Swift 6) on macOS 27 or later. No other dependencies: xxHash is bundled in `Sources/CXXHash`.
 
 ```sh
 swift build          # debug build

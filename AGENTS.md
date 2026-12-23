@@ -1,6 +1,6 @@
 # Keykode
 
-macOS SwiftUI app (Swift Package, Swift 6, macOS 14 target) for offloading camera media to up to 3 destinations with XXH64 verification, checksum logs and ASC MHL v2.0.
+macOS SwiftUI app (Swift Package, Swift 6, macOS 27 target) for offloading camera media to up to 3 destinations with XXH64 verification, checksum logs and ASC MHL v2.0.
 
 ## Build, test, run
 - Build: `swift build`
@@ -17,6 +17,6 @@ macOS SwiftUI app (Swift Package, Swift 6, macOS 14 target) for offloading camer
 - Tests must never touch the user's real UserDefaults (use `InMemorySettingsStore`).
 
 ## Versioning
-- Current version: **0.1.3**. Single source of truth: `Sources/Keykode/AppInfo.swift` (`AppInfo.version`); `build_app.sh` writes it into `CFBundleShortVersionString`. A bump also requires updating the literal "Version x.y" assertion in SettingsViewTests and the ASC MHL golden C4 that covers generated output.
-- Scheme (pre-1.0 semver): bump the minor (0.1 → 0.2) for new features or any change to transfer behaviour, verification, checksum log or ASC MHL output; bump the patch (0.1 → 0.1.1) for bug fixes and UI-only tweaks.
+- Current version: **1.0.0**. Single source of truth: `Sources/Keykode/AppInfo.swift` (`AppInfo.version`); `build_app.sh` writes it into `CFBundleShortVersionString`. A bump also requires updating the literal "Version x.y" assertion in SettingsViewTests and the ASC MHL golden C4 that covers generated output.
+- Scheme (semver): bump the major (1.x → 2.0.0) for breaking changes to on-disk output (checksum log format, ASC MHL layout, destination folder layout) or removed features; the minor (1.0 → 1.1.0) for new features or changes to transfer/verification behaviour; the patch (1.0.0 → 1.0.1) for bug fixes and UI-only tweaks.
 - **Agents: after completing a batch of changes, tell the user whether a version bump is warranted (minor or patch, and why) and ask before bumping. Never bump without the user's OK.**

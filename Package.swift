@@ -6,7 +6,7 @@ import PackageDescription
 let package = Package(
     name: "Keykode",
     platforms: [
-        .macOS(.v14)
+        .macOS(.v27)
     ],
     products: [
         .executable(
