@@ -64,13 +64,13 @@ struct SettingsViewTests {
         #expect(sourceRow < sourceAndDestinationRow)
 
         let signatureName = try #require(texts.firstIndex(of: "Keykode"))
-        let signatureVersion = try #require(texts.firstIndex(of: "Version 1.0.0"))
+        let signatureVersion = try #require(texts.firstIndex(of: "Version \(AppInfo.version)"))
         #expect(sourceAndDestinationRow < signatureName)
         #expect(signatureName < signatureVersion)
         let signature = try inspection.find(viewWithAccessibilityIdentifier: "appSignature")
         #expect(
             try signature.findAll(ViewType.Text.self).map { try $0.string() } ==
-                ["Keykode", "Version 1.0.0"]
+                ["Keykode", "Version \(AppInfo.version)"]
         )
 
         #expect(settings.verificationMode == .source)

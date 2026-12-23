@@ -44,6 +44,7 @@ struct ASCMHLIntegrationTests {
         let firstManifestURL = firstSealedFolder.appendingPathComponent("ascmhl")
             .appendingPathComponent(firstGeneration.chainEntry.path)
         let firstManifest = try String(contentsOf: firstManifestURL, encoding: .utf8)
+        #expect(firstManifest.contains("<tool version=\"\(AppInfo.version)\">Keykode</tool>"))
         #expect(firstManifest.contains("<process>transfer</process>"))
         #expect(firstManifest.contains("<pattern>.DS_Store</pattern>"))
         #expect(firstManifest.contains("<pattern>ascmhl</pattern>"))

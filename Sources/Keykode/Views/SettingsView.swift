@@ -2,12 +2,18 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var settings: AppSettings
+    let appVersion: String
     @State private var localNewExtension: String
     @Binding private var newExtension: String
     @Environment(\.dismiss) private var dismiss
 
-    init(settings: AppSettings = .shared, extensionInput: Binding<String>? = nil) {
+    init(
+        settings: AppSettings = .shared,
+        extensionInput: Binding<String>? = nil,
+        appVersion: String = AppInfo.version
+    ) {
         _settings = ObservedObject(wrappedValue: settings)
+        self.appVersion = appVersion
         let localInput = State(initialValue: "")
         _localNewExtension = localInput
         _newExtension = extensionInput ?? localInput.projectedValue
@@ -203,7 +209,7 @@ struct SettingsView: View {
                     Text(AppInfo.name)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundColor(.white.opacity(0.6))
-                    Text("Version \(AppInfo.version)")
+                    Text("Version \(appVersion)")
                         .font(.system(size: 11))
                         .foregroundColor(.white.opacity(0.4))
                 }

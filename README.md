@@ -26,6 +26,7 @@ Keykode is a macOS app for offloading camera media safely. It copies one card or
 - **Collapse folder structure** (optional). Copies only video files into one flat folder per destination and renames clashing names automatically.
 - **Ignored file extensions.** Skip sidecar files such as `.lrf` or `.xml`.
 - **Menu bar icon** (optional). Shows overall progress (1–100%) next to the icon while a transfer runs.
+- **Menu bar panel.** Clicking the menu bar icon opens a panel with overall and per-destination progress, plus Open Keykode, Settings and Quit actions.
 - Copied folders land in `Destination/<SourceFolderName>/`, with modification dates preserved.
 
 ## Installing

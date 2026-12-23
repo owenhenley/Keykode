@@ -101,7 +101,10 @@ struct SnapshotTests {
         defer { context.cleanUp() }
 
         assertSnapshot(
-            of: hostingView(SettingsView(settings: context.settings), size: CGSize(width: 500, height: 600)),
+            of: hostingView(
+                SettingsView(settings: context.settings, appVersion: "0.0.0-test"),
+                size: CGSize(width: 500, height: 600)
+            ),
             as: .image(precision: 0.98, perceptualPrecision: 0.98),
             named: "settings-default-extensions"
         )
@@ -112,7 +115,10 @@ struct SnapshotTests {
         defer { context.cleanUp() }
 
         assertSnapshot(
-            of: hostingView(SettingsView(settings: context.settings), size: CGSize(width: 500, height: 1000)),
+            of: hostingView(
+                SettingsView(settings: context.settings, appVersion: "0.0.0-test"),
+                size: CGSize(width: 500, height: 1000)
+            ),
             as: .image(precision: 0.98, perceptualPrecision: 0.98),
             named: "settings-full-list"
         )
@@ -125,7 +131,8 @@ struct SnapshotTests {
             viewModel: context.viewModel,
             onOpen: {},
             onSettings: {},
-            onQuit: {}
+            onQuit: {},
+            appVersion: "0.0.0-test"
         )
 
         assertSnapshot(
@@ -161,7 +168,8 @@ struct SnapshotTests {
             viewModel: context.viewModel,
             onOpen: {},
             onSettings: {},
-            onQuit: {}
+            onQuit: {},
+            appVersion: "0.0.0-test"
         )
 
         assertSnapshot(

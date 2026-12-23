@@ -12,6 +12,7 @@ final class MenuBarPanelViewState: ObservableObject {
 @MainActor
 struct MenuBarPanelView: View {
     @ObservedObject private var state: MenuBarPanelViewState
+    private let appVersion: String
     private let onOpen: () -> Void
     private let onSettings: () -> Void
     private let onQuit: () -> Void
@@ -22,7 +23,8 @@ struct MenuBarPanelView: View {
         onOpen: @escaping () -> Void,
         onSettings: @escaping () -> Void,
         onQuit: @escaping () -> Void,
-        onDismiss: @escaping () -> Void = {}
+        onDismiss: @escaping () -> Void = {},
+        appVersion: String = AppInfo.version
     ) {
         let state = MenuBarPanelViewState()
         state.setViewModel(viewModel)
@@ -31,7 +33,8 @@ struct MenuBarPanelView: View {
             onOpen: onOpen,
             onSettings: onSettings,
             onQuit: onQuit,
-            onDismiss: onDismiss
+            onDismiss: onDismiss,
+            appVersion: appVersion
         )
     }
 
@@ -40,9 +43,11 @@ struct MenuBarPanelView: View {
         onOpen: @escaping () -> Void,
         onSettings: @escaping () -> Void,
         onQuit: @escaping () -> Void,
-        onDismiss: @escaping () -> Void
+        onDismiss: @escaping () -> Void,
+        appVersion: String = AppInfo.version
     ) {
         _state = ObservedObject(wrappedValue: state)
+        self.appVersion = appVersion
         self.onOpen = onOpen
         self.onSettings = onSettings
         self.onQuit = onQuit
@@ -56,7 +61,7 @@ struct MenuBarPanelView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.white)
                     .accessibilityIdentifier("menuBarPanelTitle")
-                Text("Version \(AppInfo.version)")
+                Text("Version \(appVersion)")
                     .font(.system(size: 11))
                     .foregroundColor(.white.opacity(0.5))
                     .accessibilityIdentifier("menuBarPanelVersion")

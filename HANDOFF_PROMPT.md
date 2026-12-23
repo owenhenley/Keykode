@@ -4,7 +4,7 @@ Copy everything below this line into the new agent.
 
 ---
 
-You are taking over development of **Keykode**, a macOS SwiftUI app at `/Users/ohy05/keykode`. Read `AGENTS.md` in that folder first; it has the build/test commands, conventions and versioning rules, and it is authoritative.
+You are taking over development of **Keykode**, a macOS SwiftUI app at `/Users/ohy05/Keykode`. Read `AGENTS.md` in that folder first; it has the build/test commands, conventions and versioning rules, and it is authoritative.
 
 ## What Keykode is
 A camera-media offload tool (similar in spirit to Hedge OffShoot): copy one source (card/folder) to up to 3 destinations, verify with xxHash64 (XXH64), write a checksum log, and optionally seal each destination with an ASC MHL v2.0 (not legacy MHL).
@@ -14,19 +14,19 @@ A camera-media offload tool (similar in spirit to Hedge OffShoot): copy one sour
 - Older names (Shift, MagRun, Keycode) are gone everywhere. The name is spelled **Keykode**; bundle ID `com.keykode.app`.
 
 ## Current state (version 1.0.0)
-- `swift test`: **176 tests in 32 suites, all passing**. Line coverage was ~95% at the last measurement (command in `AGENTS.md`).
-- Latest build: `dist/Keykode.app` and `dist/Keykode-0.1.3.zip`. Self-contained (no Homebrew dylibs), ad-hoc signed with hardened runtime, `codesign --verify --strict` passes. Gatekeeper (`spctl`) rejects it, as expected for ad-hoc signing.
+- `swift test`: **190 tests in 34 suites, all passing**. Line coverage was ~95% at the last measurement (command in `AGENTS.md`).
+- Latest build: `dist/Keykode.app` and `dist/Keykode-1.0.0.zip`. Self-contained (no Homebrew dylibs), ad-hoc signed with hardened runtime, `codesign --verify --strict` passes. Gatekeeper (`spctl`) rejects it, as expected for ad-hoc signing.
 - Git: commit `dc2208b` "alpha v1.3" (the user's chosen message; the app version at that commit was 0.1.3) is pushed to `origin/main`. `.gitignore` excludes `.build/`, `.DS_Store` and `dist/`; release builds are not committed.
-- The project moved from `/Users/ohy05/Development/Keykode` to `/Users/ohy05/keykode`. The old folder still holds only a stale `.build/` (including the `ascmhl` venv); ask before deleting it. The `ascmhl` 1.2 venv now exists at `/Users/ohy05/keykode/.build/ascmhl-venv` (Python 3.13 from Homebrew).
+- The project moved from `/Users/ohy05/Development/Keykode` to `/Users/ohy05/Keykode`. The old folder still holds only a stale `.build/` (including the `ascmhl` venv); ask before deleting it. The `ascmhl` 1.2 venv now exists at `/Users/ohy05/Keykode/.build/ascmhl-venv` (Python 3.13 from Homebrew).
 
 ## Architecture map
-- `Sources/Keykode/Keykode.swift`: app entry and AppDelegate wiring (menu bar controller, window toggle).
+- `Sources/Keykode/Keykode.swift`: app entry and AppDelegate wiring (menu bar controller, expanded-interface panel actions).
 - `AppInfo.swift`: name and version (single source of truth for the version).
 - `Models/`: copy engine (`CopyEngine`, `FileDescriptorIO`, 8 MB chunks, one source read feeding all destinations, `.keykode-partial` temp files renamed only after verification), `XXHash`, `ChecksumLog`, `DriveInfo`, `FileClassifier` / `CollapsedNameResolver` (collapse mode), `VerificationMode`, `AppSettings` (with `InMemorySettingsStore` for tests), and the ASC MHL pieces (`ASCMHLGenerator`, `ASCMHLXMLRenderer`, `ASCMHLC4`, `ASCMHLHistory*`).
-- `Models/Transfer/`: `TransferPreflight`, `SourceScanner`, `TransferCoordinator`, `ProgressThrottler`, `ChecksumLogWriter`, the ASC MHL sealer, and models.
+- `Models/Transfer/`: `TransferPreflight`, `SourceScanner`, `TransferCoordinator`, `OverallTransferProgress` (Foundation `ProgressManager`), `ProgressThrottler`, `ChecksumLogWriter`, the ASC MHL sealer, and models.
 - `ViewModels/TransferViewModel.swift`: UI state only.
 - `Views/`: `ContentView` (source tile | transfers list | destination tiles), `SettingsView`, `ErrorModal`, `DriveTile`, `DestinationDropZone`, `DriveSelector`, `TransferRow`, `TransferProgressBar`, and `Support/AppColors.swift` (`Color.kodakYellow` = #FBB81B, the brand accent).
-- `MenuBar/`: `MenuBarController` (testable, protocol-based) and `AppKitMenuBarStatusItem` (SF Symbol `sdcard` plus a " NN%" title during transfers, 1–99% rounded down, 100% only when fully verified).
+- `MenuBar/`: `MenuBarController` (testable, protocol-based), `AppKitMenuBarStatusItem` (expanded-interface API, SF Symbol `sdcard` plus a " NN%" title during transfers), and `MenuBarPanel`/`MenuBarPanelView` for overall and per-destination progress and app actions.
 - `scripts/make_icon.swift`: regenerates `Resources/AppIcon.png`/`.icns`. The icon is a graphite CFexpress-style card on dark grey, with a Kodak-yellow (#FBB81B to #EFA70C) top band and triangle and a yellow "KEYKODE" wordmark.
 - `build_app.sh`: release build, bundle, ad-hoc sign, copy to `dist/`, zip.
 
@@ -46,7 +46,7 @@ In roughly chronological order, these are the direction calls the user made. Res
 2. **Hashing:** SHA-256 was rejected; **xxHash64** is required. Originally linked from Homebrew, it was later vendored (xxHash 0.8.3) so the app bundle is self-contained.
 3. **Layout:** the user prefers OffShoot's **left-to-right** layout: source tile on the left, transfers in the middle, destination tiles on the right. Source and destination tiles look the same. There's no "Add" button, just drop zones you can drag onto or click to browse, labelled "Drop source or browse" / "Drop destinations or browse". Destinations are vertically centred. No visible window title, and the header matches the rest of the window (no harsh black).
 4. **Settings:** one single list in a sheet, not a traditional separate preferences window (the user disliked that). Opened with ⌘, and the app menu's Settings item. Settings persist locally (UserDefaults).
-5. **Menu bar icon:** optional and **off by default**; it toggles the main window. During transfers it shows a 1–100% figure next to the icon (added in 0.1.3).
+5. **Menu bar icon:** optional and **off by default**. Clicking it opens the expanded-interface panel with overall and per-destination progress plus Open Keykode, Settings and Quit actions. During transfers the icon also shows a 1–100% figure.
 6. **Collapse folder structure:** off by default, and only an on/off toggle (not a folder picker). It copies video files only into one flat folder per destination. Name clashes are resolved by prefixing the parent folder name. Collapse activity is recorded in the checksum log.
 7. **Codex:** the user asked about a native Codex engine, then explicitly said **don't do any Codex work**. None exists; don't add it.
 8. **Safety fix:** unreadable subfolders or files must stop the transfer with an error, never be silently skipped (tests cover this).
@@ -68,6 +68,6 @@ In roughly chronological order, these are the direction calls the user made. Res
 ## How to work with this user
 - Short, plain-English summaries; they test by opening the built app. After a build they often want Finder opened on it: `open -R dist/Keykode.app`. Quit the running copy first: `pkill -f "Keykode.app/Contents/MacOS/Keykode"`.
 - Their messages often contain typos; infer intent and ask only when genuinely ambiguous.
-- Follow the versioning rule in `AGENTS.md`: after each batch of changes, say whether a major, minor or patch bump is warranted and ask before bumping. A bump means updating `AppInfo.swift`, the "Version x.y.z" literals in `SettingsViewTests`, the `<tool version>` literal, comment and golden chain C4 in `ASCMHLGeneratorTests`, and `AGENTS.md`, then re-recording only the `settingsFullList` snapshot. Recompute the golden C4 with the independent oracle (`.build/ascmhl-venv`, `ascmhl`'s `C4.hash_file` on the generated manifest), first confirming it reproduces the current golden value.
+- Follow the versioning rule in `AGENTS.md`: after each batch of changes, say whether a major, minor or patch bump is warranted and ask before bumping. For an approved bump, change only `AppInfo.version`; Settings and menu-bar panel snapshots inject the fixed fake version `0.0.0-test`, SettingsViewTests and the production MHL integration check read `AppInfo.version`, and the ASC MHL reference golden uses the fixed fake version. Then rebuild with `./build_app.sh` and delete the previous version's zip from `dist/`.
 - Tests must pass legitimately (independent oracles, no weakened assertions); only re-record snapshots for intentional UI changes, and inspect them. Tests must never touch the real UserDefaults.
 - When adding dependencies, use versions published at least 7 days ago and pin them.
