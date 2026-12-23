@@ -57,11 +57,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let statusItemFactory: any MenuBarStatusItemFactory
     private let windowProvider: () -> (any AppWindow)?
     private let activateApplication: () -> Void
+    private let injectedPanelPresenter: (any MenuBarPanelPresenting)?
     var cancellables = Set<AnyCancellable>()
-    private lazy var menuBarController = MenuBarController(
-        factory: statusItemFactory,
-        onActivate: { [weak self] in self?.toggleWindow() }
+    private lazy var menuBarPanel = MenuBarPanel(
+        onOpen: { [weak self] in self?.showMainWindow() },
+        onSettings: { [weak self] in self?.openSettingsFromPanel() },
+        onQuit: { NSApp.terminate(nil) },
+        endExpandedInterface: { [weak self] in self?.menuBarController.endExpandedInterface() }
     )
+    private lazy var menuBarController: MenuBarController = {
+        let presenter: any MenuBarPanelPresenting
+        if let injectedPanelPresenter {
+            presenter = injectedPanelPresenter
+        } else {
+            presenter = menuBarPanel
+        }
+        return MenuBarController(factory: statusItemFactory, panelPresenter: presenter)
+    }()
 
     override convenience init() {
         self.init(settings: .shared, statusItemFactory: AppKitMenuBarStatusItemFactory())
@@ -71,12 +83,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings: AppSettings,
         statusItemFactory: any MenuBarStatusItemFactory,
         windowProvider: @escaping () -> (any AppWindow)? = { NSApp.windows.first },
-        activateApplication: @escaping () -> Void = { NSApp.activate(ignoringOtherApps: true) }
+        activateApplication: @escaping () -> Void = { NSApp.activate(ignoringOtherApps: true) },
+        panelPresenter: (any MenuBarPanelPresenting)? = nil
     ) {
         self.settings = settings
         self.statusItemFactory = statusItemFactory
         self.windowProvider = windowProvider
         self.activateApplication = activateApplication
+        injectedPanelPresenter = panelPresenter
         super.init()
     }
 
@@ -92,6 +106,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func setViewModel(_ viewModel: TransferViewModel) {
         self.viewModel = viewModel
+        if injectedPanelPresenter == nil {
+            menuBarPanel.setViewModel(viewModel)
+        }
 
         // Observe transfer progress changes
         viewModel.$transferProgress
@@ -120,14 +137,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
     }
 
-    @objc func toggleWindow() {
-        if let window = windowProvider() {
-            if window.isVisible {
-                window.orderOut(nil)
-            } else {
-                window.makeKeyAndOrderFront(nil)
-                activateApplication()
-            }
-        }
+    func showMainWindow() {
+        windowProvider()?.makeKeyAndOrderFront(nil)
+        activateApplication()
+    }
+
+    private func openSettingsFromPanel() {
+        guard let viewModel else { return }
+        openSettingsWindow(
+            for: viewModel,
+            activateApplication: activateApplication,
+            showFirstWindow: { self.windowProvider()?.makeKeyAndOrderFront(nil) }
+        )
     }
 }

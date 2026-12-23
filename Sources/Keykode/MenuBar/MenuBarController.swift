@@ -11,7 +11,17 @@ protocol MenuBarStatusItem: AnyObject {
     var state: MenuBarIconState { get set }
     var progressPercent: Int? { get set }
     var toolTip: String? { get set }
-    var onActivate: (() -> Void)? { get set }
+    var onExpand: (() -> Void)? { get set }
+    var onCollapse: (() -> Void)? { get set }
+    var anchorFrame: CGRect? { get }
+    var anchorWindow: AnyObject? { get }
+    func endExpandedInterface()
+}
+
+@MainActor
+protocol MenuBarPanelPresenting {
+    func show(anchor: CGRect?, excludingWindow: AnyObject?)
+    func hide()
 }
 
 @MainActor
@@ -23,15 +33,13 @@ protocol MenuBarStatusItemFactory {
 @MainActor
 final class MenuBarController {
     private let factory: any MenuBarStatusItemFactory
-    private let onActivate: () -> Void
+    private let panelPresenter: any MenuBarPanelPresenting
+    private let overallTransferProgress = OverallTransferProgress()
     private var statusItem: (any MenuBarStatusItem)?
 
-    init(
-        factory: any MenuBarStatusItemFactory,
-        onActivate: @escaping () -> Void = {}
-    ) {
+    init(factory: any MenuBarStatusItemFactory, panelPresenter: any MenuBarPanelPresenting) {
         self.factory = factory
-        self.onActivate = onActivate
+        self.panelPresenter = panelPresenter
     }
 
     var isEnabled: Bool {
@@ -44,10 +52,20 @@ final class MenuBarController {
             let item = factory.makeStatusItem()
             item.state = .idle
             item.progressPercent = nil
-            item.toolTip = "\(AppInfo.name) - Toggle window"
-            item.onActivate = onActivate
+            item.toolTip = "\(AppInfo.name) - Open"
+            item.onExpand = { [weak self, weak item] in
+                guard let self, let item else { return }
+                self.panelPresenter.show(
+                    anchor: item.anchorFrame,
+                    excludingWindow: item.anchorWindow
+                )
+            }
+            item.onCollapse = { [weak self] in
+                self?.panelPresenter.hide()
+            }
             statusItem = item
         } else if let statusItem {
+            statusItem.endExpandedInterface()
             factory.removeStatusItem(statusItem)
             self.statusItem = nil
         }
@@ -59,14 +77,15 @@ final class MenuBarController {
             return
         }
 
-        let averageProgress = Self.overallProgress(progress)
+        overallTransferProgress.update(progress)
+        let fractionCompleted = overallTransferProgress.fractionCompleted
         // Update icon based on progress
-        if averageProgress >= 1 {
+        if fractionCompleted >= 1 {
             statusItem?.state = .completed
             statusItem?.progressPercent = 100
-        } else if averageProgress > 0 {
+        } else if fractionCompleted > 0 {
             statusItem?.state = .transferring
-            statusItem?.progressPercent = min(99, max(1, Int(averageProgress * 100)))
+            statusItem?.progressPercent = Self.progressPercent(for: fractionCompleted)
         } else {
             statusItem?.state = .idle
             statusItem?.progressPercent = nil
@@ -74,13 +93,18 @@ final class MenuBarController {
     }
 
     func reset() {
+        overallTransferProgress.reset()
         statusItem?.state = .idle
         statusItem?.progressPercent = nil
     }
 
-    static func overallProgress(_ progress: [Int: TransferProgress]) -> Double {
-        guard !progress.isEmpty else { return 0 }
-        let totalProgress = progress.values.reduce(0.0) { $0 + $1.verificationProgress }
-        return totalProgress / Double(progress.count)
+    func endExpandedInterface() {
+        statusItem?.endExpandedInterface()
+    }
+
+    static func progressPercent(for fractionCompleted: Double) -> Int? {
+        if fractionCompleted >= 1 { return 100 }
+        guard fractionCompleted > 0 else { return nil }
+        return min(99, max(1, Int(fractionCompleted * 100)))
     }
 }

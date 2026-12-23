@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-import UniformTypeIdentifiers
 @testable import Keykode
 
 @Suite
@@ -44,27 +43,20 @@ struct DriveDropHandlerTests {
         #expect(drives.map(\.isDirectory) == [true, true, true])
     }
 
-    @Test func malformedItemsAndMissingURLsAreIgnored() throws {
+    @Test func missingURLsAreIgnored() throws {
         let temporaryDirectory = try TemporaryDirectory()
         defer { temporaryDirectory.remove() }
         let missing = temporaryDirectory.url.appendingPathComponent("missing")
 
-        #expect(DriveDropHandler.fileURL(from: "not file data") == nil)
         #expect(DriveDropHandler.drives(from: [missing], directoriesOnly: false).isEmpty)
     }
 
-    @Test func loadFirstConvertsAProviderAndRejectsAnEmptyList() async throws {
+    @Test func loadFirstReturnsDriveFromURLObject() async throws {
         let temporaryDirectory = try TemporaryDirectory()
         defer { temporaryDirectory.remove() }
         let source = temporaryDirectory.url.appendingPathComponent("clip.mov")
         try Data("clip".utf8).write(to: source)
-        let provider = fileURLProvider(source)
-        let rejectedEmptyList = DriveDropHandler.loadFirst(
-            [],
-            directoriesOnly: false,
-            onComplete: { _ in Issue.record("An empty provider list must not complete.") }
-        )
-        #expect(!rejectedEmptyList)
+        let provider = NSItemProvider(object: source as NSURL)
 
         let paths = await withCheckedContinuation { (continuation: CheckedContinuation<[String], Never>) in
             let didAccept = DriveDropHandler.loadFirst(
@@ -78,7 +70,26 @@ struct DriveDropHandlerTests {
         #expect(paths == [source.path])
     }
 
-    @Test func loadAllReturnsFilteredDrivesInProviderOrder() async throws {
+    @Test func loadFirstRejectsAFileWhenDirectoriesOnly() async throws {
+        let temporaryDirectory = try TemporaryDirectory()
+        defer { temporaryDirectory.remove() }
+        let file = temporaryDirectory.url.appendingPathComponent("clip.mov")
+        try Data("clip".utf8).write(to: file)
+        let provider = NSItemProvider(object: file as NSURL)
+
+        let drives = await withCheckedContinuation { (continuation: CheckedContinuation<[DriveInfo], Never>) in
+            let didAccept = DriveDropHandler.loadFirst(
+                [provider],
+                directoriesOnly: true,
+                onComplete: { continuation.resume(returning: $0) }
+            )
+            #expect(didAccept)
+        }
+
+        #expect(drives.isEmpty)
+    }
+
+    @Test func loadAllPreservesProviderOrder() async throws {
         let temporaryDirectory = try TemporaryDirectory()
         defer { temporaryDirectory.remove() }
         let first = temporaryDirectory.url.appendingPathComponent("first", isDirectory: true)
@@ -88,35 +99,37 @@ struct DriveDropHandlerTests {
         try Data("clip".utf8).write(to: file)
         try FileManager.default.createDirectory(at: second, withIntermediateDirectories: true)
 
-        let providers = [fileURLProvider(second), fileURLProvider(file), fileURLProvider(first)]
-        let rejectedEmptyList = DriveDropHandler.loadAll(
-            [],
-            directoriesOnly: true,
-            onComplete: { _ in Issue.record("An empty provider list must not complete.") }
-        )
-        #expect(!rejectedEmptyList)
+        let providers = [
+            NSItemProvider(object: second as NSURL),
+            NSItemProvider(object: file as NSURL),
+            NSItemProvider(object: first as NSURL),
+        ]
 
         let paths = await withCheckedContinuation { (continuation: CheckedContinuation<[String], Never>) in
             let didAccept = DriveDropHandler.loadAll(
                 providers,
-                directoriesOnly: true,
+                directoriesOnly: false,
                 onComplete: { drives in continuation.resume(returning: drives.map(\.path)) }
             )
             #expect(didAccept)
         }
 
-        #expect(paths == [second.path, first.path])
+        #expect(paths == [second.path, file.path, first.path])
     }
 
-    private func fileURLProvider(_ url: URL) -> NSItemProvider {
-        let provider = NSItemProvider()
-        provider.registerDataRepresentation(
-            forTypeIdentifier: UTType.fileURL.identifier,
-            visibility: .all
-        ) { completion in
-            completion(url.dataRepresentation, nil)
-            return nil
-        }
-        return provider
+    @Test func emptyProviderListsReturnFalse() {
+        let loadFirstAccepted = DriveDropHandler.loadFirst(
+            [],
+            directoriesOnly: false,
+            onComplete: { _ in Issue.record("An empty provider list must not complete.") }
+        )
+        let loadAllAccepted = DriveDropHandler.loadAll(
+            [],
+            directoriesOnly: false,
+            onComplete: { _ in Issue.record("An empty provider list must not complete.") }
+        )
+
+        #expect(!loadFirstAccepted)
+        #expect(!loadAllAccepted)
     }
 }

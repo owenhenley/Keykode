@@ -18,10 +18,12 @@ struct KeykodeAppTests {
         let settings = AppSettings(store: store)
         settings.showMenuBarIcon = true
         let factory = FakeStatusItemFactory()
+        let panelPresenter = FakeMenuBarPanelPresenter()
         let delegate = AppDelegate(
             settings: settings,
             statusItemFactory: factory,
-            windowProvider: { nil }
+            windowProvider: { nil },
+            panelPresenter: panelPresenter
         )
 
         delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
@@ -33,13 +35,15 @@ struct KeykodeAppTests {
         delegate.setViewModel(viewModel)
         #expect(delegate.viewModel === viewModel)
         #expect(factory.createCount == 1)
-        factory.item?.onActivate?()
+        factory.item?.onExpand?()
+        #expect(panelPresenter.showCount == 1)
 
         settings.showMenuBarIcon = false
         #expect(factory.removeCount == 1)
+        #expect(panelPresenter.hideCount == 1)
     }
 
-    @Test func toggleWindowShowsAndHidesTheProvidedWindow() {
+    @Test func openMainWindowAlwaysShowsAndActivatesTheProvidedWindow() {
         let window = FakeAppWindow()
         var activationCount = 0
 
@@ -47,16 +51,17 @@ struct KeykodeAppTests {
             settings: AppSettings(store: InMemorySettingsStore()),
             statusItemFactory: FakeStatusItemFactory(),
             windowProvider: { window },
-            activateApplication: { activationCount += 1 }
+            activateApplication: { activationCount += 1 },
+            panelPresenter: FakeMenuBarPanelPresenter()
         )
 
-        delegate.toggleWindow()
+        delegate.showMainWindow()
         #expect(window.isVisible)
         #expect(activationCount == 1)
 
-        delegate.toggleWindow()
-        #expect(!window.isVisible)
-        #expect(activationCount == 1)
+        delegate.showMainWindow()
+        #expect(window.isVisible)
+        #expect(activationCount == 2)
     }
 
     @Test func settingsCommandOpensSettingsForTheViewModel() {
@@ -81,7 +86,28 @@ private final class FakeStatusItem: MenuBarStatusItem {
     var state: MenuBarIconState = .idle
     var progressPercent: Int?
     var toolTip: String?
-    var onActivate: (() -> Void)?
+    var onExpand: (() -> Void)?
+    var onCollapse: (() -> Void)?
+    var anchorFrame: CGRect?
+    var anchorWindow: AnyObject?
+
+    func endExpandedInterface() {
+        onCollapse?()
+    }
+}
+
+@MainActor
+private final class FakeMenuBarPanelPresenter: MenuBarPanelPresenting {
+    private(set) var showCount = 0
+    private(set) var hideCount = 0
+
+    func show(anchor: CGRect?, excludingWindow: AnyObject?) {
+        showCount += 1
+    }
+
+    func hide() {
+        hideCount += 1
+    }
 }
 
 @MainActor

@@ -117,6 +117,59 @@ struct SnapshotTests {
             named: "settings-full-list"
         )
     }
+
+    @Test func menuBarPanelIdle() {
+        let context = TransferViewModelTestContext(ignoredExtensions: [])
+        defer { context.cleanUp() }
+        let view = MenuBarPanelView(
+            viewModel: context.viewModel,
+            onOpen: {},
+            onSettings: {},
+            onQuit: {}
+        )
+
+        assertSnapshot(
+            of: fittingHostingView(view),
+            as: .image(precision: 0.98, perceptualPrecision: 0.98),
+            named: "menu-bar-panel-idle"
+        )
+    }
+
+    @Test func menuBarPanelTransferring() {
+        let context = makeSnapshotContext(destinationCount: 2)
+        defer { context.cleanUp() }
+        context.viewModel.isTransferring = true
+        context.viewModel.transferProgress = [
+            0: makeTransferProgress(
+                totalFiles: 3,
+                currentFileIndex: 1,
+                transferBytes: 70,
+                totalBytes: 100,
+                verificationBytes: 42,
+                state: .verifying
+            ),
+            1: makeTransferProgress(
+                totalFiles: 3,
+                currentFileIndex: 2,
+                transferBytes: 100,
+                totalBytes: 100,
+                verificationBytes: 80,
+                state: .verifying
+            ),
+        ]
+        let view = MenuBarPanelView(
+            viewModel: context.viewModel,
+            onOpen: {},
+            onSettings: {},
+            onQuit: {}
+        )
+
+        assertSnapshot(
+            of: fittingHostingView(view),
+            as: .image(precision: 0.98, perceptualPrecision: 0.98),
+            named: "menu-bar-panel-transferring"
+        )
+    }
 }
 
 @MainActor
@@ -140,6 +193,16 @@ private func hostingView<Content: View>(_ content: Content, size: CGSize) -> NSV
     let view = NSHostingView(rootView: content.frame(width: size.width, height: size.height))
     view.frame = NSRect(origin: .zero, size: size)
     view.appearance = NSAppearance(named: .darkAqua)
+    view.layoutSubtreeIfNeeded()
+    return view
+}
+
+@MainActor
+private func fittingHostingView<Content: View>(_ content: Content) -> NSView {
+    let view = NSHostingView(rootView: content)
+    view.appearance = NSAppearance(named: .darkAqua)
+    view.layoutSubtreeIfNeeded()
+    view.frame = NSRect(origin: .zero, size: view.fittingSize)
     view.layoutSubtreeIfNeeded()
     return view
 }

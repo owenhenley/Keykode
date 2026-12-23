@@ -1,13 +1,7 @@
 import AppKit
 import Foundation
-import UniformTypeIdentifiers
 
 enum DriveDropHandler {
-    static func fileURL(from item: Any?) -> URL? {
-        guard let data = item as? Data else { return nil }
-        return URL(dataRepresentation: data, relativeTo: nil)
-    }
-
     static func driveInfo(from url: URL, directoriesOnly: Bool) -> DriveInfo? {
         let accessing = url.startAccessingSecurityScopedResource()
         defer {
@@ -34,8 +28,8 @@ enum DriveDropHandler {
         onComplete: @escaping @MainActor @Sendable ([DriveInfo]) -> Void
     ) -> Bool {
         guard let provider = providers.first else { return false }
-        provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-            let drives = Self.fileURL(from: item)
+        _ = provider.loadObject(ofClass: URL.self) { url, _ in
+            let drives = url
                 .flatMap { Self.driveInfo(from: $0, directoriesOnly: directoriesOnly) }
                 .map { [$0] } ?? []
             DispatchQueue.main.async {
@@ -54,8 +48,8 @@ enum DriveDropHandler {
         guard !providers.isEmpty else { return false }
         let results = DropResults(count: providers.count, onAdd: onComplete)
         for (index, provider) in providers.enumerated() {
-            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
-                let drive = Self.fileURL(from: item)
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                let drive = url
                     .flatMap { Self.driveInfo(from: $0, directoriesOnly: directoriesOnly) }
                 results.complete(index: index, drive: drive)
             }

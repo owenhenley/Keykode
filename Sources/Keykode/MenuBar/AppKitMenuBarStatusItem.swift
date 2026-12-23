@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class AppKitMenuBarStatusItem: NSObject, MenuBarStatusItem {
+final class AppKitMenuBarStatusItem: NSObject, MenuBarStatusItem, NSStatusItemExpandedInterfaceDelegate {
     private let statusItem: NSStatusItem
 
     var statusButton: NSStatusBarButton? {
@@ -19,22 +19,27 @@ final class AppKitMenuBarStatusItem: NSObject, MenuBarStatusItem {
         }
     }
 
+    var anchorFrame: CGRect? {
+        statusItem.button?.window?.frame
+    }
+
+    var anchorWindow: AnyObject? {
+        statusItem.button?.window
+    }
+
     var toolTip: String? {
         didSet { statusItem.button?.toolTip = toolTip }
     }
 
-    var onActivate: (() -> Void)? {
-        didSet {
-            statusItem.button?.target = self
-            statusItem.button?.action = #selector(activate)
-        }
-    }
+    var onExpand: (() -> Void)?
+    var onCollapse: (() -> Void)?
 
     init(statusItem: NSStatusItem) {
         self.statusItem = statusItem
         state = .idle
         progressPercent = nil
         super.init()
+        statusItem.expandedInterfaceDelegate = self
         statusItem.button?.font = NSFont.monospacedDigitSystemFont(ofSize: 0, weight: .regular)
         updateProgressText()
         // Use a system icon first to ensure it shows up
@@ -45,8 +50,19 @@ final class AppKitMenuBarStatusItem: NSObject, MenuBarStatusItem {
         NSStatusBar.system.removeStatusItem(statusItem)
     }
 
-    @objc private func activate() {
-        onActivate?()
+    func endExpandedInterface() {
+        statusItem.expandedInterfaceSession?.cancel()
+    }
+
+    func statusItem(
+        _ statusItem: NSStatusItem,
+        didBegin session: NSStatusItemExpandedInterfaceSession
+    ) {
+        onExpand?()
+    }
+
+    func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
+        onCollapse?()
     }
 
     private func updateImage() {

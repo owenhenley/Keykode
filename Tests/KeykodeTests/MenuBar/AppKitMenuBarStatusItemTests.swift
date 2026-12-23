@@ -5,11 +5,9 @@ import Testing
 @Suite
 @MainActor
 struct AppKitMenuBarStatusItemTests {
-    @Test func adapterUpdatesStateTooltipActivationAndRemovesStatusItem() throws {
-        let application = NSApplication.shared
+    @Test func adapterUpdatesStateTooltipAndProgressText() throws {
         let factory = AppKitMenuBarStatusItemFactory()
         let item = try #require(factory.makeStatusItem() as? AppKitMenuBarStatusItem)
-        var activationCount = 0
         defer { factory.removeStatusItem(item) }
 
         #expect(item.state == .idle)
@@ -29,20 +27,7 @@ struct AppKitMenuBarStatusItemTests {
         item.state = .completed
         #expect(item.state == .completed)
 
-        item.onActivate = { activationCount += 1 }
-        #expect(application.sendAction(NSSelectorFromString("activate"), to: item, from: nil))
-        #expect(activationCount == 1)
-
         item.state = .idle
         #expect(item.state == .idle)
-        factory.removeStatusItem(FakeMenuBarStatusItem())
     }
-}
-
-@MainActor
-private final class FakeMenuBarStatusItem: MenuBarStatusItem {
-    var state: MenuBarIconState = .idle
-    var progressPercent: Int?
-    var toolTip: String?
-    var onActivate: (() -> Void)?
 }
