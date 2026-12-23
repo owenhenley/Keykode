@@ -74,6 +74,16 @@ struct TransferReportAccumulator {
         return reasons
     }
 
+    mutating func recordCancellation(remainingFiles: [FileInfo]) {
+        for index in destinations.indices {
+            reports[index].notTransferred = remainingFiles
+            if reports[index].ascMHLStatus != "off" {
+                reports[index].ascMHLStatus = "not created (transfer cancelled)"
+            }
+            errors[index] = TransferError.cancelled
+        }
+    }
+
     mutating func recordHistoryCopied(_ paths: [String], at index: Int) {
         reports[index].historyCopied = paths
     }

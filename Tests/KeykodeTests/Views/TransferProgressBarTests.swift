@@ -6,6 +6,17 @@ import ViewInspector
 @Suite
 @MainActor
 struct TransferProgressBarTests {
+    @Test func progressValuesAreClampedToTheBarRange() {
+        let view = TransferProgressBar(
+            transferProgress: 1.4,
+            verificationProgress: -0.2,
+            state: .transferring
+        )
+
+        #expect(view.clampedTransferProgress == 1)
+        #expect(view.clampedVerificationProgress == 0)
+    }
+
     @Test func progressColorsAndVerificationOverlayReflectTheCurrentValues() throws {
         let view = TransferProgressBar(
             transferProgress: 0.6,
@@ -44,6 +55,7 @@ struct TransferProgressBarTests {
             (.verifying, "Verifying"),
             (.completed, "Complete"),
             (.failed, "Failed"),
+            (.cancelled, "Cancelled"),
         ]
 
         for (state, label) in states {

@@ -13,12 +13,16 @@ final class TransferViewModel: ObservableObject {
     @Published var showError = false
     @Published var errorMessage = ""
     @Published var showingSettings = false
+    @Published var showingCancelConfirmation = false
     @Published var transferProgress: [Int: TransferProgress] = [:]
+    @Published private(set) var estimatedTimeRemaining: TimeInterval?
 
     private let sourceScanner = SourceScanner()
     private let preflight = TransferPreflight()
     private let coordinator: TransferCoordinator
     private let now: () -> Date
+    private var timeEstimator = TransferTimeEstimator()
+    private var transferCancellation: TransferCancellation?
 
     init(
         settings: AppSettings = .shared,
@@ -26,10 +30,12 @@ final class TransferViewModel: ObservableObject {
         logWriter: @escaping (String, URL) throws -> Void = { contents, url in
             try Data(contents.utf8).write(to: url, options: .atomic)
         },
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        initialEstimatedTimeRemaining: TimeInterval? = nil
     ) {
         self.settings = settings
         self.now = now
+        _estimatedTimeRemaining = Published(initialValue: initialEstimatedTimeRemaining)
         coordinator = TransferCoordinator(
             copyEngine: copyEngine ?? CopyEngine(),
             checksumLogWriter: ChecksumLogWriter(writeContents: logWriter),
@@ -74,7 +80,13 @@ final class TransferViewModel: ObservableObject {
         let createASCMHL = settings.createASCMHL
         let startedAt = now()
         isTransferring = true
+        showingCancelConfirmation = false
         transferProgress.removeAll()
+        estimatedTimeRemaining = nil
+        timeEstimator.reset()
+        timeEstimator.record(fraction: 0, at: startedAt)
+        let cancellation = TransferCancellation()
+        transferCancellation = cancellation
 
         do {
             let scan = try sourceScanner.scan(source.url, options: scanOptions)
@@ -85,10 +97,18 @@ final class TransferViewModel: ObservableObject {
                 collapseFolderStructure: scanOptions.collapseFolderStructure,
                 verificationMode: verificationMode,
                 createASCMHL: createASCMHL,
-                startedAt: startedAt
+                startedAt: startedAt,
+                cancellation: cancellation
             )
             let outcome = await coordinator.run(plan: plan) { [weak self] index, progress in
-                self?.transferProgress[index] = progress
+                guard let self else { return }
+                self.transferProgress[index] = progress
+                let sampleDate = self.now()
+                self.timeEstimator.record(
+                    fraction: TransferTimeEstimator.workFraction(self.transferProgress),
+                    at: sampleDate
+                )
+                self.estimatedTimeRemaining = self.timeEstimator.remaining(at: sampleDate)
             }
 
             for (index, result) in outcome.destinations.enumerated() {
@@ -97,14 +117,31 @@ final class TransferViewModel: ObservableObject {
                 }
             }
             if let error = outcome.firstError {
+                if isCancellation(error) {
+                    markIncompleteTransfersCancelled()
+                } else {
+                    markIncompleteTransfersFailed()
+                    showError(error.localizedDescription)
+                }
+            }
+        } catch {
+            if isCancellation(error) {
+                markIncompleteTransfersCancelled()
+            } else {
                 markIncompleteTransfersFailed()
                 showError(error.localizedDescription)
             }
-        } catch {
-            markIncompleteTransfersFailed()
-            showError(error.localizedDescription)
         }
         isTransferring = false
+        showingCancelConfirmation = false
+        estimatedTimeRemaining = nil
+        timeEstimator.reset()
+        transferCancellation = nil
+    }
+
+    func cancelTransfer() {
+        transferCancellation?.cancel()
+        showingCancelConfirmation = false
     }
 
     func addDestinations(_ drives: [DriveInfo]) {
@@ -136,6 +173,20 @@ final class TransferViewModel: ObservableObject {
         for index in Array(transferProgress.keys) where transferProgress[index]?.state != .completed {
             transferProgress[index]?.state = .failed
         }
+    }
+
+    private func markIncompleteTransfersCancelled() {
+        for index in Array(transferProgress.keys) where transferProgress[index]?.state != .completed {
+            transferProgress[index]?.state = .cancelled
+        }
+    }
+
+    private func isCancellation(_ error: Error) -> Bool {
+        guard let transferError = error as? TransferError,
+              case .cancelled = transferError else {
+            return false
+        }
+        return true
     }
 
     private func showError(_ message: String) {

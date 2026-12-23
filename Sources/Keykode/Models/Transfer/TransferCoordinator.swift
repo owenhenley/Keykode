@@ -8,6 +8,27 @@ struct TransferPlan {
     let verificationMode: VerificationMode
     let createASCMHL: Bool
     let startedAt: Date
+    let cancellation: TransferCancellation
+
+    init(
+        source: DriveInfo,
+        destinations: [DriveInfo],
+        scan: SourceScan,
+        collapseFolderStructure: Bool,
+        verificationMode: VerificationMode,
+        createASCMHL: Bool,
+        startedAt: Date,
+        cancellation: TransferCancellation = TransferCancellation()
+    ) {
+        self.source = source
+        self.destinations = destinations
+        self.scan = scan
+        self.collapseFolderStructure = collapseFolderStructure
+        self.verificationMode = verificationMode
+        self.createASCMHL = createASCMHL
+        self.startedAt = startedAt
+        self.cancellation = cancellation
+    }
 }
 
 struct DestinationTransferResult {
@@ -63,12 +84,29 @@ final class TransferCoordinator {
         )
 
         for (fileIndex, file) in files.enumerated() {
+            if plan.cancellation.isCancelled {
+                return recordCancellation(
+                    fileIndex: fileIndex,
+                    plan: plan,
+                    progress: progress,
+                    reports: &reports
+                )
+            }
             markFileStarted(fileIndex, progress: progress)
             switch await copyFile(file, plan: plan, progress: progress) {
             case .success(let hash):
                 reports.recordVerified(file, hash: hash)
                 markFileCopied(progress)
             case .failure(let error):
+                if let transferError = error as? TransferError,
+                   case .cancelled = transferError {
+                    return recordCancellation(
+                        fileIndex: fileIndex,
+                        plan: plan,
+                        progress: progress,
+                        reports: &reports
+                    )
+                }
                 return recordCopyFailure(
                     error,
                     file: file,
@@ -78,6 +116,15 @@ final class TransferCoordinator {
                     reports: &reports
                 )
             }
+        }
+
+        if plan.cancellation.isCancelled {
+            return recordCancellation(
+                fileIndex: files.count,
+                plan: plan,
+                progress: progress,
+                reports: &reports
+            )
         }
 
         let firstSealError = sealDestinations(plan: plan, progress: progress, reports: &reports)
@@ -128,6 +175,7 @@ final class TransferCoordinator {
             try createDestinationDirectories(destinationURLs, plan: plan)
             let configuredEngine = copyEngine
             let verificationMode = plan.verificationMode
+            let cancellation = plan.cancellation
             let hash = try await Task.detached(priority: .userInitiated) {
                 var engine = configuredEngine
                 engine.mode = verificationMode
@@ -135,6 +183,7 @@ final class TransferCoordinator {
                     source: file.url,
                     destinations: destinationURLs,
                     verificationStarted: progressUpdater.verificationStarted,
+                    isCancelled: { cancellation.isCancelled },
                     progress: progressUpdater.receive
                 )
             }.value
@@ -173,6 +222,24 @@ final class TransferCoordinator {
                 )
             }
         }
+    }
+
+    private func recordCancellation(
+        fileIndex: Int,
+        plan: TransferPlan,
+        progress: TransferProgressStore,
+        reports: inout TransferReportAccumulator
+    ) -> TransferOutcome {
+        reports.recordCancellation(remainingFiles: Array(plan.scan.files.dropFirst(fileIndex)))
+        progress.updateAll { $0.state = .cancelled }
+        let reason = "Cancelled by user"
+        writeFailureLogs(
+            plan: plan,
+            finishedAt: now(),
+            reasons: Array(repeating: reason, count: plan.destinations.count),
+            reports: reports
+        )
+        return reports.outcome(progress: progress.snapshot(), firstError: TransferError.cancelled)
     }
 
     private func recordCopyFailure(

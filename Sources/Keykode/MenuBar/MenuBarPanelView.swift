@@ -165,7 +165,7 @@ private struct MenuBarPanelProgress: View {
                             .font(.system(size: 12, weight: .medium))
                             .foregroundColor(.white.opacity(0.7))
                         Spacer()
-                        Text("\(overallPercent)%")
+                        Text(overallProgressText(for: overallPercent))
                             .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .foregroundColor(.white)
                             .accessibilityIdentifier("menuBarPanelOverallPercent")
@@ -186,6 +186,13 @@ private struct MenuBarPanelProgress: View {
         let progress = OverallTransferProgress()
         progress.update(viewModel.transferProgress)
         return MenuBarController.progressPercent(for: progress.fractionCompleted)
+    }
+
+    private func overallProgressText(for percent: Int) -> String {
+        guard let remaining = viewModel.estimatedTimeRemaining else {
+            return "\(percent)%"
+        }
+        return "\(percent)% · \(TransferTimeEstimator.format(remaining))"
     }
 
     private func destinationRow(at index: Int) -> some View {
@@ -242,6 +249,8 @@ private struct MenuBarPanelProgress: View {
             "Complete"
         case .failed:
             "Failed"
+        case .cancelled:
+            "Cancelled"
         }
     }
 }

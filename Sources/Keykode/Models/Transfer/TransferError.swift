@@ -19,9 +19,12 @@ enum TransferError: LocalizedError, Sendable {
     case ascMHLHistoryConflict(path: String)
     case ascMHLWriteFailed(path: String, reason: String)
     case ioError(path: String, operation: String, reason: String)
+    case cancelled
 
     var errorDescription: String? {
         switch self {
+        case .cancelled:
+            return "Transfer cancelled"
         case .noFilesFound(let path):
             return "No files found in source: \(path)"
         case .allFilesSkipped(let path, let count):

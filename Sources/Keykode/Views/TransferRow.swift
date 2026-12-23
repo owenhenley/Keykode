@@ -1,19 +1,22 @@
+import AppKit
 import SwiftUI
 
+@MainActor
 struct TransferRow: View {
-    let sourceName: String
+    let source: DriveInfo
     let destination: DriveInfo
     let progress: TransferProgress?
+    var reveal: @MainActor (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "folder.fill")
-                .font(.system(size: 32))
-                .foregroundColor(.blue)
+            Image(systemName: source.symbolName)
+                .font(.system(size: 26, weight: .light))
+                .foregroundColor(.white.opacity(0.75))
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text(sourceName)
+                    Text(source.name)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white)
                         .lineLimit(1)
@@ -58,6 +61,25 @@ struct TransferRow: View {
             }
         }
         .padding(.vertical, 14)
+        .contextMenu {
+            Button(action: revealInFinder) {
+                Label("Reveal in Finder", systemImage: "folder")
+            }
+        }
+    }
+
+    static func revealURL(
+        source: DriveInfo,
+        destination: DriveInfo,
+        fileManager: FileManager = .default
+    ) -> URL {
+        guard source.isDirectory else { return destination.url }
+        let sourceFolder = destination.url.appendingPathComponent(source.name, isDirectory: true)
+        return fileManager.fileExists(atPath: sourceFolder.path) ? sourceFolder : destination.url
+    }
+
+    func revealInFinder() {
+        reveal(Self.revealURL(source: source, destination: destination))
     }
 
     private var statusText: String {
@@ -71,6 +93,8 @@ struct TransferRow: View {
             return "Completed"
         case .failed:
             return "Failed"
+        case .cancelled:
+            return "Cancelled"
         }
     }
 }

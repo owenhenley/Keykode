@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct TransferProgressBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let transferProgress: Double
     let verificationProgress: Double
     let state: TransferState
@@ -28,13 +30,21 @@ struct TransferProgressBar: View {
                 // Transfer progress (blue)
                 RoundedRectangle(cornerRadius: 4)
                     .fill(Color.blue)
-                    .frame(width: geometry.size.width * transferProgress)
+                    .frame(width: geometry.size.width * clampedTransferProgress)
+                    .animation(
+                        reduceMotion ? nil : .linear(duration: 0.15),
+                        value: clampedTransferProgress
+                    )
 
                 // Verification progress (green overlay)
-                if verificationProgress > 0 {
+                if clampedVerificationProgress > 0 {
                     RoundedRectangle(cornerRadius: 4)
                         .fill(Color.green)
-                        .frame(width: geometry.size.width * verificationProgress)
+                        .frame(width: geometry.size.width * clampedVerificationProgress)
+                        .animation(
+                            reduceMotion ? nil : .linear(duration: 0.15),
+                            value: clampedVerificationProgress
+                        )
                 }
 
                 if showState {
@@ -57,6 +67,14 @@ struct TransferProgressBar: View {
         .frame(height: 8)
     }
 
+    var clampedTransferProgress: Double {
+        min(max(transferProgress, 0), 1)
+    }
+
+    var clampedVerificationProgress: Double {
+        min(max(verificationProgress, 0), 1)
+    }
+
     private var stateText: String {
         switch state {
         case .transferring:
@@ -67,6 +85,8 @@ struct TransferProgressBar: View {
             return "Complete"
         case .failed:
             return "Failed"
+        case .cancelled:
+            return "Cancelled"
         }
     }
 }

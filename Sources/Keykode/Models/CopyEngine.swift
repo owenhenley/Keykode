@@ -33,6 +33,7 @@ struct CopyEngine: Sendable {
         source: URL,
         destinations: [URL],
         verificationStarted: @Sendable () -> Void = {},
+        isCancelled: @escaping @Sendable () -> Bool = { false },
         progress: @escaping @Sendable (CopyProgress) -> Void
     ) throws -> UInt64 {
         try validateCopyRequest(source: source, destinations: destinations)
@@ -46,21 +47,32 @@ struct CopyEngine: Sendable {
         let (firstHash, copiedBytes) = try copyBytes(
             source: source,
             session: session,
+            isCancelled: isCancelled,
             progress: progress
         )
+        try Self.checkCancellation(isCancelled)
         verificationStarted()
         try session.synchronizeAndValidateSize(copiedBytes)
         try session.closeSource()
         try afterCopyHook?(source, session.temporaryURLs)
+        try Self.checkCancellation(isCancelled)
         try verifyCopiedData(
             source: source,
             session: session,
             expectedHash: firstHash,
             copiedBytes: copiedBytes,
+            isCancelled: isCancelled,
             progress: progress
         )
+        try Self.checkCancellation(isCancelled)
         try commit(session, source: source)
         return firstHash
+    }
+
+    private static func checkCancellation(_ isCancelled: @Sendable () -> Bool) throws {
+        if isCancelled() {
+            throw TransferError.cancelled
+        }
     }
 
     private func validateCopyRequest(source: URL, destinations: [URL]) throws {
@@ -83,12 +95,14 @@ struct CopyEngine: Sendable {
     private func copyBytes(
         source: URL,
         session: CopySession,
+        isCancelled: @Sendable () -> Bool,
         progress: @escaping @Sendable (CopyProgress) -> Void
     ) throws -> (hash: UInt64, bytes: Int64) {
         let copyHash = try XXHash64Stream(path: source.path)
         let temporaryURLs = session.temporaryURLs
         var copiedBytes: Int64 = 0
         while true {
+            try Self.checkCancellation(isCancelled)
             let count = try FileDescriptorIO.read(
                 from: session.sourceDescriptor,
                 into: session.buffer,
@@ -136,6 +150,7 @@ struct CopyEngine: Sendable {
         session: CopySession,
         expectedHash: UInt64,
         copiedBytes: Int64,
+        isCancelled: @escaping @Sendable () -> Bool,
         progress: @escaping @Sendable (CopyProgress) -> Void
     ) throws {
         switch mode {
@@ -146,6 +161,7 @@ struct CopyEngine: Sendable {
                 source,
                 buffer: session.buffer,
                 chunkSize: chunkSize,
+                isCancelled: isCancelled,
                 progress: mode == .source ? progress : nil
             )
             guard expectedHash == secondHash else {
@@ -161,6 +177,7 @@ struct CopyEngine: Sendable {
                     finalURLs: session.destinations,
                     expectedHash: expectedHash,
                     chunkSize: chunkSize,
+                    isCancelled: isCancelled,
                     progress: progress
                 )
             }
@@ -194,6 +211,7 @@ struct CopyEngine: Sendable {
         _ source: URL,
         buffer: UnsafeMutableRawPointer,
         chunkSize: Int,
+        isCancelled: @Sendable () -> Bool,
         progress: (@Sendable (CopyProgress) -> Void)?
     ) throws -> UInt64 {
         let descriptor = try FileDescriptorIO.openReadOnly(at: source.path)
@@ -207,6 +225,7 @@ struct CopyEngine: Sendable {
 
         let hash = try XXHash64Stream(path: source.path)
         while true {
+            try checkCancellation(isCancelled)
             let count = try FileDescriptorIO.read(
                 from: activeDescriptor,
                 into: buffer,
@@ -226,12 +245,17 @@ struct CopyEngine: Sendable {
         finalURLs: [URL],
         expectedHash: UInt64,
         chunkSize: Int,
+        isCancelled: @escaping @Sendable () -> Bool,
         progress: @Sendable (CopyProgress) -> Void
     ) throws {
         let failure = FirstCopyFailure()
         DispatchQueue.concurrentPerform(iterations: temporaryURLs.count) { index in
             do {
-                let actualHash = try hashFile(at: temporaryURLs[index], chunkSize: chunkSize) { bytes in
+                let actualHash = try hashFile(
+                    at: temporaryURLs[index],
+                    chunkSize: chunkSize,
+                    isCancelled: isCancelled
+                ) { bytes in
                     progress(.verified(bytes: bytes, destination: index))
                 }
                 guard actualHash == expectedHash else {
@@ -261,6 +285,7 @@ struct CopyEngine: Sendable {
     private static func hashFile(
         at url: URL,
         chunkSize: Int,
+        isCancelled: @Sendable () -> Bool,
         progress: @Sendable (Int64) -> Void
     ) throws -> UInt64 {
         let path = url.path
@@ -286,6 +311,7 @@ struct CopyEngine: Sendable {
 
         let hash = try XXHash64Stream(path: path)
         while true {
+            try checkCancellation(isCancelled)
             let count = try FileDescriptorIO.read(
                 from: activeDescriptor,
                 into: buffer,

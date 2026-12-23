@@ -36,6 +36,7 @@ final class TransferViewModelTestContext {
         collapseFolderStructure: Bool? = nil,
         verificationMode: VerificationMode? = nil,
         createASCMHL: Bool? = nil,
+        initialEstimatedTimeRemaining: TimeInterval? = nil,
         copyEngine: CopyEngine? = nil,
         logWriter: ((String, URL) throws -> Void)? = nil
     ) {
@@ -54,9 +55,18 @@ final class TransferViewModelTestContext {
             settings.createASCMHL = createASCMHL
         }
         if let logWriter {
-            viewModel = TransferViewModel(settings: settings, copyEngine: copyEngine, logWriter: logWriter)
+            viewModel = TransferViewModel(
+                settings: settings,
+                copyEngine: copyEngine,
+                logWriter: logWriter,
+                initialEstimatedTimeRemaining: initialEstimatedTimeRemaining
+            )
         } else {
-            viewModel = TransferViewModel(settings: settings, copyEngine: copyEngine)
+            viewModel = TransferViewModel(
+                settings: settings,
+                copyEngine: copyEngine,
+                initialEstimatedTimeRemaining: initialEstimatedTimeRemaining
+            )
         }
     }
 

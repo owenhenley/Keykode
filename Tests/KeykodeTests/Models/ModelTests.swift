@@ -28,6 +28,7 @@ struct ModelTests {
         #expect(drive.isDirectory)
         #expect(drive.name == directory.lastPathComponent)
         #expect(drive.path == directory.path)
+        #expect(drive.symbolName == "folder")
     }
 
     @Test func driveInfoFromFile() throws {
@@ -43,6 +44,14 @@ struct ModelTests {
         #expect(drive.size == Int64(data.count))
         #expect(drive.name == file.lastPathComponent)
         #expect(drive.path == file.path)
+        #expect(drive.symbolName == "film")
+    }
+
+    @Test func driveInfoUsesAnOutlineSymbolForVolumeRoots() throws {
+        let root = try #require(DriveInfo.from(url: URL(fileURLWithPath: "/")))
+
+        #expect(root.isVolume)
+        #expect(root.symbolName == "externaldrive")
     }
 
     @Test func driveInfoFromNonexistentPathReturnsNil() throws {
@@ -63,6 +72,7 @@ struct ModelTests {
         #expect(drive.path == url.path)
         #expect(drive.size == 0)
         #expect(!drive.isDirectory)
+        #expect(!drive.isVolume)
     }
 
     @Test func driveInfoCanDescribeTheSystemDeviceDirectory() throws {
@@ -106,6 +116,7 @@ struct ModelTests {
     }
 
     @Test func transferErrorDescriptions() {
+        #expect(TransferError.cancelled.errorDescription == "Transfer cancelled")
         #expect(
             TransferError.noFilesFound("/source").errorDescription ==
                 "No files found in source: /source"

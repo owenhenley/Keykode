@@ -56,9 +56,42 @@ struct ContentViewTests {
         let startButton = try inspection.find(viewWithAccessibilityIdentifier: "startTransferButton")
 
         #expect(try startButton.button().isDisabled())
-        #expect(try startButton.find(text: "Transferring...").string() == "Transferring...")
+        #expect(try startButton.find(text: "Transferring… · Estimating…").string() == "Transferring… · Estimating…")
+        #expect(hasView(id: "cancelTransferButton", in: inspection))
         #expect(matchingViews(id: "removeDriveButton", in: inspection).isEmpty)
         #expect(!hasView(id: "destinationDropZone", in: inspection))
+    }
+
+    @Test func cancelButtonOnlyAppearsWhileTransferringAndRequestsConfirmation() throws {
+        let context = makeContentContext(destinationCount: 1)
+        defer { context.cleanUp() }
+        let viewModel = context.viewModel
+        let view = contentView(viewModel)
+
+        #expect(!hasView(id: "cancelTransferButton", in: try view.inspect()))
+
+        viewModel.isTransferring = true
+        let inspection = try view.inspect()
+        try inspection.find(viewWithAccessibilityIdentifier: "cancelTransferButton").button().tap()
+
+        #expect(viewModel.showingCancelConfirmation)
+    }
+
+    @Test func transferringButtonShowsItsFormattedEstimate() throws {
+        let context = TransferViewModelTestContext(
+            ignoredExtensions: [],
+            initialEstimatedTimeRemaining: 180
+        )
+        defer { context.cleanUp() }
+        context.viewModel.isTransferring = true
+
+        let button = try contentView(context.viewModel).inspect()
+            .find(viewWithAccessibilityIdentifier: "startTransferButton")
+
+        #expect(
+            try button.find(text: "Transferring… · About 3 min left").string()
+                == "Transferring… · About 3 min left"
+        )
     }
 
     @Test func removingDestinationTileRemovesTheMatchingDestination() throws {
@@ -98,7 +131,8 @@ struct ContentViewTests {
             (.transferring, "Transferring"),
             (.verifying, "Verifying"),
             (.completed, "Completed"),
-            (.failed, "Failed")
+            (.failed, "Failed"),
+            (.cancelled, "Cancelled")
         ]
 
         for (state, expectedStatus) in states {

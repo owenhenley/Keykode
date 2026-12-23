@@ -7,13 +7,22 @@ struct DriveInfo: Identifiable, Equatable, Sendable {
     let size: Int64
     let url: URL
     let isDirectory: Bool
+    let isVolume: Bool
 
-    init(name: String, path: String, size: Int64, url: URL, isDirectory: Bool = true) {
+    init(
+        name: String,
+        path: String,
+        size: Int64,
+        url: URL,
+        isDirectory: Bool = true,
+        isVolume: Bool = false
+    ) {
         self.name = name
         self.path = path
         self.size = size
         self.url = url
         self.isDirectory = isDirectory
+        self.isVolume = isVolume
     }
 
     static func from(url: URL) -> DriveInfo? {
@@ -22,11 +31,17 @@ struct DriveInfo: Identifiable, Equatable, Sendable {
                 .nameKey,
                 .fileSizeKey,
                 .volumeTotalCapacityKey,
-                .volumeAvailableCapacityKey
+                .volumeAvailableCapacityKey,
+                .isDirectoryKey,
+                .isVolumeKey
             ])
 
-            let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory
-            return from(url: url, resourceValues: resourceValues, isDirectory: isDirectory)
+            return from(
+                url: url,
+                resourceValues: resourceValues,
+                isDirectory: resourceValues.isDirectory,
+                isVolume: resourceValues.isVolume
+            )
         } catch {
             return nil
         }
@@ -35,7 +50,8 @@ struct DriveInfo: Identifiable, Equatable, Sendable {
     static func from(
         url: URL,
         resourceValues: URLResourceValues,
-        isDirectory directoryValue: Bool?
+        isDirectory directoryValue: Bool?,
+        isVolume volumeValue: Bool? = nil
     ) -> DriveInfo {
         let isDirectory = directoryValue ?? false
         let name = resourceValues.name ?? url.lastPathComponent
@@ -54,8 +70,16 @@ struct DriveInfo: Identifiable, Equatable, Sendable {
             path: url.path,
             size: size,
             url: url,
-            isDirectory: isDirectory
+            isDirectory: isDirectory,
+            isVolume: volumeValue ?? false
         )
+    }
+
+    var symbolName: String {
+        if isVolume {
+            return "externaldrive"
+        }
+        return isDirectory ? "folder" : "film"
     }
 
     static func == (lhs: DriveInfo, rhs: DriveInfo) -> Bool {

@@ -24,6 +24,7 @@ enum TransferState: Equatable, Sendable {
     case verifying
     case completed
     case failed
+    case cancelled
 }
 
 struct FileInfo: Sendable {

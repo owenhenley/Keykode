@@ -69,15 +69,7 @@ struct ContentView: View {
                 .padding(.top, 40)
                 .padding(.bottom, 12)
 
-            if viewModel.sourceDrive == nil || viewModel.destinationDrives.isEmpty {
-                Spacer()
-                Text("Add a source and at least one destination")
-                    .font(.system(size: 13))
-                    .foregroundColor(.white.opacity(0.4))
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                Spacer()
-            } else {
+            if let sourceDrive = viewModel.sourceDrive, !viewModel.destinationDrives.isEmpty {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(Array(viewModel.destinationDrives.enumerated()), id: \.element.id) { item in
@@ -87,7 +79,7 @@ struct ContentView: View {
                             }
 
                             TransferRow(
-                                sourceName: viewModel.sourceDrive?.name ?? "",
+                                source: sourceDrive,
                                 destination: item.element,
                                 progress: viewModel.transferProgress[item.offset]
                             )
@@ -96,37 +88,79 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 20)
                 }
+            } else {
+                Spacer()
+                Text("Add a source and at least one destination")
+                    .font(.system(size: 13))
+                    .foregroundColor(.white.opacity(0.4))
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 24)
+                Spacer()
             }
 
-            Button(action: {
-                viewModel.startTransfer()
-            }) {
-                HStack {
-                    if viewModel.isTransferring {
-                        ProgressView()
-                            .progressViewStyle(CircularProgressViewStyle(tint: Color(white: 0.11)))
-                            .scaleEffect(0.8)
-                        Text("Transferring...")
-                    } else {
-                        Text("Start Transfer")
+            HStack(spacing: 10) {
+                Button(action: {
+                    viewModel.startTransfer()
+                }) {
+                    HStack {
+                        if viewModel.isTransferring {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle(tint: Color(white: 0.11)))
+                                .scaleEffect(0.8)
+                            Text(transferButtonTitle)
+                        } else {
+                            Text("Start Transfer")
+                        }
                     }
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(Color(white: 0.11))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(viewModel.canTransfer ? Color.kodakYellow : Color.kodakYellow.opacity(0.3))
+                    )
                 }
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(Color(white: 0.11))
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .background(
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(viewModel.canTransfer ? Color.kodakYellow : Color.kodakYellow.opacity(0.3))
-                )
+                .buttonStyle(.plain)
+                .disabled(!viewModel.canTransfer || viewModel.isTransferring)
+                .accessibilityIdentifier("startTransferButton")
+
+                if viewModel.isTransferring {
+                    Button {
+                        viewModel.showingCancelConfirmation = true
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 26))
+                            .foregroundColor(.white.opacity(0.6))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Cancel transfer")
+                    .accessibilityIdentifier("cancelTransferButton")
+                }
             }
-            .buttonStyle(.plain)
-            .disabled(!viewModel.canTransfer || viewModel.isTransferring)
-            .accessibilityIdentifier("startTransferButton")
             .padding(20)
+            .confirmationDialog(
+                "Cancel transfer?",
+                isPresented: $viewModel.showingCancelConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Cancel Transfer", role: .destructive) {
+                    viewModel.cancelTransfer()
+                }
+                Button("Keep Transferring", role: .cancel) {}
+            } message: {
+                Text("Files already copied and verified stay on the destinations. The file in progress is removed, and no ASC MHL is written for this transfer.")
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(white: 0.12))
+    }
+
+    private var transferButtonTitle: String {
+        guard let remaining = viewModel.estimatedTimeRemaining else {
+            return "Transferring… · Estimating…"
+        }
+        return "Transferring… · \(TransferTimeEstimator.format(remaining))"
     }
 
     private var destinationsPanel: some View {

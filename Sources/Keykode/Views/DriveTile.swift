@@ -1,16 +1,19 @@
+import AppKit
 import SwiftUI
 
+@MainActor
 struct DriveTile: View {
     let drive: DriveInfo
     let isTransferring: Bool
     var isTargeted = false
     let onRemove: () -> Void
+    var reveal: @MainActor (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: drive.isDirectory ? "folder.fill" : "film.fill")
-                .font(.system(size: 56))
-                .foregroundColor(.blue)
+            Image(systemName: drive.symbolName)
+                .font(.system(size: 44, weight: .light))
+                .foregroundColor(.white.opacity(0.75))
 
             Text(drive.name)
                 .font(.system(size: 13, weight: .semibold))
@@ -43,7 +46,7 @@ struct DriveTile: View {
         }
         .overlay(alignment: .topTrailing) {
             if !isTransferring {
-                Button(action: onRemove) {
+            Button(action: removeDrive) {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 18))
                         .foregroundColor(.gray)
@@ -54,6 +57,28 @@ struct DriveTile: View {
             }
         }
         .contentShape(Rectangle())
+        .contextMenu {
+            Button(action: revealDriveInFinder) {
+                Label("Reveal in Finder", systemImage: "folder")
+            }
+            if contextMenuIncludesRemove {
+                Button(role: .destructive, action: removeDrive) {
+                    Label("Remove", systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    func revealDriveInFinder() {
+        reveal(drive.url)
+    }
+
+    func removeDrive() {
+        onRemove()
+    }
+
+    var contextMenuIncludesRemove: Bool {
+        !isTransferring
     }
 
     private func formatBytes(_ bytes: Int64) -> String {

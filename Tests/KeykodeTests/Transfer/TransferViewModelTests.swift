@@ -1,10 +1,57 @@
 import Foundation
+import Dispatch
 import Testing
 @testable import Keykode
 
 @Suite
 @MainActor
 struct TransferViewModelTests {
+    @Test func cancellingTransferDoesNotShowAnErrorAndClearsTheEstimate() async throws {
+        let temporaryDirectory = try TemporaryDirectory()
+        defer { temporaryDirectory.remove() }
+        let sourceURL = temporaryDirectory.url.appendingPathComponent("Source", isDirectory: true)
+        let destinationURL = temporaryDirectory.url.appendingPathComponent("Destination", isDirectory: true)
+        try createFile(
+            Data(repeating: 0x29, count: 4_096),
+            at: sourceURL.appendingPathComponent("clip.mov")
+        )
+        try FileManager.default.createDirectory(at: destinationURL, withIntermediateDirectories: true)
+        let gate = TransferHookGate()
+        let engine = CopyEngine(
+            chunkSize: 1_024,
+            afterCopyHook: { _, _ in
+                gate.reached.signal()
+                gate.resume.wait()
+            }
+        )
+        let context = TransferViewModelTestContext(
+            ignoredExtensions: [],
+            initialEstimatedTimeRemaining: 123,
+            copyEngine: engine
+        )
+        defer { context.cleanUp() }
+        let viewModel = context.viewModel
+        viewModel.sourceDrive = try requireDriveInfo(at: sourceURL)
+        viewModel.addDestinations([try requireDriveInfo(at: destinationURL)])
+
+        let transfer = Task { await viewModel.runTransfer() }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global().async {
+                gate.reached.wait()
+                continuation.resume()
+            }
+        }
+        viewModel.cancelTransfer()
+        gate.resume.signal()
+        await transfer.value
+
+        #expect(!viewModel.showError)
+        #expect(!viewModel.isTransferring)
+        #expect(viewModel.transferProgress[0]?.state == .cancelled)
+        #expect(viewModel.estimatedTimeRemaining == nil)
+        #expect(!viewModel.showingCancelConfirmation)
+    }
+
     @Test func addDestinationsCapsAtThreeAndPreservesOrder() {
         let context = TransferViewModelTestContext()
         defer { context.cleanUp() }
@@ -116,4 +163,9 @@ struct TransferViewModelTests {
         #expect(viewModel.sourceDrive == nil)
         #expect(viewModel.transferProgress.isEmpty)
     }
+}
+
+private final class TransferHookGate: @unchecked Sendable {
+    let reached = DispatchSemaphore(value: 0)
+    let resume = DispatchSemaphore(value: 0)
 }

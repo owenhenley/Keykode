@@ -49,7 +49,10 @@ struct MenuBarPanelTests {
     }
 
     @Test func panelShowsDestinationNamesAndPercentages() throws {
-        let context = TransferViewModelTestContext(ignoredExtensions: [])
+        let context = TransferViewModelTestContext(
+            ignoredExtensions: [],
+            initialEstimatedTimeRemaining: 180
+        )
         defer { context.cleanUp() }
         context.viewModel.addDestinations([
             makeDriveInfo(at: URL(fileURLWithPath: "/Volumes/Copy-One"), name: "Copy One"),
@@ -93,8 +96,24 @@ struct MenuBarPanelTests {
         )
         #expect(
             try inspection.find(viewWithAccessibilityIdentifier: "menuBarPanelOverallPercent").text().string()
-                == "61%"
+                == "61% · About 3 min left"
         )
+    }
+
+    @Test func panelShowsCancelledDestinationState() throws {
+        let context = TransferViewModelTestContext(ignoredExtensions: [])
+        defer { context.cleanUp() }
+        context.viewModel.addDestinations([
+            makeDriveInfo(at: URL(fileURLWithPath: "/Volumes/Copy-One"), name: "Copy One")
+        ])
+        context.viewModel.transferProgress[0] = makeTransferProgress(state: .cancelled)
+
+        let state = try makePanelView(context.viewModel).inspect()
+            .find(viewWithAccessibilityIdentifier: "menuBarPanelDestinationState.0")
+            .text()
+            .string()
+
+        #expect(state == "Cancelled")
     }
 
     @Test func eachPanelButtonInvokesItsActionAndDismisses() throws {

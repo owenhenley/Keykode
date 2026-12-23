@@ -182,7 +182,10 @@ struct SnapshotTests {
 
 @MainActor
 private func makeSnapshotContext(destinationCount: Int) -> TransferViewModelTestContext {
-    let context = TransferViewModelTestContext(ignoredExtensions: [])
+    let context = TransferViewModelTestContext(
+        ignoredExtensions: [],
+        initialEstimatedTimeRemaining: 180
+    )
     context.viewModel.sourceDrive = makeDriveInfo(
         at: URL(fileURLWithPath: "/Volumes/Source-Card"),
         name: "Source Card"
@@ -202,6 +205,7 @@ private func hostingView<Content: View>(_ content: Content, size: CGSize) -> NSV
     view.frame = NSRect(origin: .zero, size: size)
     view.appearance = NSAppearance(named: .darkAqua)
     view.layoutSubtreeIfNeeded()
+    retainScaledSnapshotWindow(for: view)
     return view
 }
 
@@ -212,5 +216,26 @@ private func fittingHostingView<Content: View>(_ content: Content) -> NSView {
     view.layoutSubtreeIfNeeded()
     view.frame = NSRect(origin: .zero, size: view.fittingSize)
     view.layoutSubtreeIfNeeded()
+    retainScaledSnapshotWindow(for: view)
     return view
+}
+
+@MainActor
+private func retainScaledSnapshotWindow(for view: NSView) {
+    let window = ScaledSnapshotWindow()
+    window.appearance = NSAppearance(named: .darkAqua)
+    window.colorSpace = NSColorSpace.genericRGB
+    window.contentView = NSView()
+    window.contentView?.addSubview(view)
+    SnapshotWindowCache.windows.append(window)
+}
+
+@MainActor
+private final class ScaledSnapshotWindow: NSWindow {
+    override var backingScaleFactor: CGFloat { 2 }
+}
+
+@MainActor
+private enum SnapshotWindowCache {
+    static var windows: [ScaledSnapshotWindow] = []
 }

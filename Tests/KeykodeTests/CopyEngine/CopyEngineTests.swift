@@ -463,6 +463,43 @@ struct CopyEngineTests {
         #expect(try Data(contentsOf: destination) == contents)
         #expect(noPartialFiles(in: destinationDirectory))
     }
+
+    @Test func cancellationInEachChunkLoopRemovesPartialAndFinalFiles() throws {
+        let cancellationPoints: [(VerificationMode, Int)] = [
+            (.transfer, 3),
+            (.source, 9),
+            (.sourceAndDestination, 14)
+        ]
+
+        for (mode, cancelOnCheck) in cancellationPoints {
+            let temporaryDirectory = try TemporaryDirectory()
+            defer { temporaryDirectory.remove() }
+            let source = temporaryDirectory.url.appendingPathComponent("source.bin")
+            let destinationDirectory = temporaryDirectory.url.appendingPathComponent("destination")
+            try Data(repeating: 0x3a, count: 4_096).write(to: source)
+            try FileManager.default.createDirectory(at: destinationDirectory, withIntermediateDirectories: true)
+            let destination = destinationDirectory.appendingPathComponent(source.lastPathComponent)
+            let checks = CancellationCheckCounter(cancelOnCheck: cancelOnCheck)
+            let engine = CopyEngine(chunkSize: 1_024, mode: mode)
+            var wasCancelled = false
+
+            do {
+                _ = try engine.copyAndVerify(
+                    source: source,
+                    destinations: [destination],
+                    isCancelled: { checks.shouldCancel() },
+                    progress: { _ in }
+                )
+                Issue.record("Expected cancellation during \(mode.rawValue).")
+            } catch TransferError.cancelled {
+                wasCancelled = true
+            }
+
+            #expect(wasCancelled)
+            #expect(!FileManager.default.fileExists(atPath: destination.path))
+            #expect(noPartialFiles(in: destinationDirectory))
+        }
+    }
 }
 
 private final class CopyProgressCapture: @unchecked Sendable {
@@ -561,4 +598,21 @@ private final class TestFileTruncator: @unchecked Sendable {
 
 private enum UnexpectedCopyWriterError: Error {
     case expected
+}
+
+private final class CancellationCheckCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private let cancelOnCheck: Int
+    private var checkCount = 0
+
+    init(cancelOnCheck: Int) {
+        self.cancelOnCheck = cancelOnCheck
+    }
+
+    func shouldCancel() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        checkCount += 1
+        return checkCount >= cancelOnCheck
+    }
 }
