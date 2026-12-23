@@ -6,6 +6,8 @@ Keykode is a macOS app for offloading camera media safely. It copies one card or
 
 **Version 0.1.3** · macOS 14 Sonoma or later · Apple Silicon
 
+![Keykode copying a card to two destinations: one copy verifying, one completed](docs/screenshot.png)
+
 ## Features
 
 - **One source, up to three destinations.** Drop a card or folder on the source tile and drop drives on the destination tiles, or click a tile to browse.
